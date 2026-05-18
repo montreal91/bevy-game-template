@@ -21,7 +21,7 @@ use bevy::prelude::Val;
 
 pub mod button_builder;
 pub mod text_input_builder;
-mod two_col_screen;
+pub mod two_col_screen;
 
 
 pub fn exit_btn_click(mut trigger: On<Pointer<Click>>, mut exit: MessageWriter<AppExit>) {

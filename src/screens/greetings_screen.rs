@@ -36,7 +36,7 @@ fn setup(mut commands: Commands) {
     let root_node = make_root(SCREEN, Color::BLACK, FlexDirection::Column);
 
     let hello_text = (
-        Text::new("Hello Darkness My Old Friend"),
+        Text::new("Hello New Game"),
         TextFont {
             font_size: 48.0,
             ..default()
@@ -66,6 +66,6 @@ fn continue_on_enter(
     mut next_state: ResMut<NextState<AppState>>,
 ) {
     if keyboard.just_pressed(KeyCode::Enter) {
-        next_state.set(AppState::LoginScreen);
+        next_state.set(AppState::MainMenuScreen);
     }
 }
