@@ -19,15 +19,15 @@ use bevy::prelude::TextColor;
 use bevy::prelude::TextFont;
 use bevy::prelude::Update;
 
-const SCREEN: AppState = AppState::GreetingsScreen;
-
 pub fn register(app: &mut App) {
     app.add_systems(OnEnter(AppState::GreetingsScreen), setup)
-       .add_systems(
-           Update,
-           continue_on_enter.run_if(in_state(AppState::GreetingsScreen)),
-       );
+        .add_systems(
+            Update,
+            continue_on_enter.run_if(in_state(AppState::GreetingsScreen)),
+        );
 }
+
+const SCREEN: AppState = AppState::GreetingsScreen;
 
 #[derive(Component)]
 struct GreetingsRoot;

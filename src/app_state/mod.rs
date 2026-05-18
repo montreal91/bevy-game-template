@@ -4,7 +4,6 @@ use bevy::prelude::States;
 pub enum AppState {
     #[default]
     GreetingsScreen,
-    // LoginScreen,
     MainMenuScreen,
-    // MultiplayerScreen,
+    GameScreen,
 }

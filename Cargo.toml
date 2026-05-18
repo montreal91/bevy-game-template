@@ -7,3 +7,4 @@ edition = "2024"
 
 bevy = "0.18.0"
 bevy_simple_text_input = "0.14.1"
+uuid = { version = "1.11.0", features = ["v4"] }
