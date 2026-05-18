@@ -1,3 +1,41 @@
+mod app_state;
+mod screens;
+mod trunk;
+
+use bevy::app::Startup;
+use bevy::camera::Camera2d;
+use bevy::prelude::default;
+use bevy::prelude::App;
+use bevy::prelude::AppExtStates;
+use bevy::prelude::Commands;
+use bevy::prelude::MonitorSelection;
+use bevy::prelude::PluginGroup;
+use bevy::prelude::Window;
+use bevy::prelude::WindowPlugin;
+use bevy::window::PresentMode;
+use bevy::window::WindowMode;
+use bevy::DefaultPlugins;
+
+use crate::app_state::AppState;
+use crate::screens::ScreensPlugin;
+
 fn main() {
-    println!("Hello, world!");
+    App::new()
+        .add_plugins(DefaultPlugins.set(WindowPlugin {
+            primary_window: Some(Window {
+                title: "Simple Game Template".to_string(),
+                mode: WindowMode::BorderlessFullscreen(MonitorSelection::Primary),
+                present_mode: PresentMode::AutoVsync,
+                ..default()
+            }),
+            ..default()
+        }))
+        .init_state::<AppState>()
+        .add_systems(Startup, setup_camera)
+        .add_plugins(ScreensPlugin)
+        .run();
+}
+
+fn setup_camera(mut commands: Commands) {
+    commands.spawn(Camera2d);
 }
