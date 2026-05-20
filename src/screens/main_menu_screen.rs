@@ -60,6 +60,9 @@ struct ExitButton;
 struct NewGameButton;
 
 #[derive(Component)]
+struct ContinueButton;
+
+#[derive(Component)]
 struct LoadGameButton;
 
 #[derive(Component)]
@@ -127,12 +130,21 @@ fn spawn_main_menu_content(parent: &mut RelatedSpawnerCommands<ChildOf>) {
             let mut new_game_btn_builder = main_menu_button_builder();
             new_game_btn_builder.text("New Game");
 
+            let mut continue_btn_builder = main_menu_button_builder();
+            continue_btn_builder.text("Continue");
+
             let mut load_game_btn_builder = main_menu_button_builder();
             load_game_btn_builder.text("Load Game");
 
             let mut exit_btn_builder = main_menu_button_builder();
             exit_btn_builder.text("Exit");
 
+            spawn_menu_button(
+                content,
+                &continue_btn_builder,
+                ContinueButton,
+                continue_click,
+            );
             spawn_menu_button(content, &new_game_btn_builder, NewGameButton, new_game_click);
             spawn_menu_button(
                 content,
@@ -251,7 +263,7 @@ fn spawn_save_button(
         .text(&format!(
             "{}\nUpdated: {}\nCreated: {}",
             short_save_id(&save.id),
-            format_timestamp(save.last_updated_at)
+            format_timestamp(save.last_updated_at),
             format_timestamp(save.created_at),
         ))
         .font_size(16.0)
@@ -291,6 +303,26 @@ fn back_click(
 
     for entity in &load_game_panel {
         commands.entity(entity).despawn();
+    }
+}
+
+fn continue_click(
+    mut trigger: On<Pointer<Click>>,
+    save_store: Res<SaveStore>,
+    mut commands: Commands,
+    mut game_context: ResMut<GameContextManager>,
+    mut next_state: ResMut<NextState<AppState>>,
+) {
+    trigger.propagate(false);
+
+    match save_store.load_latest_game() {
+        Ok(Some(loaded_game_entity)) => {
+            let entity = commands.spawn(loaded_game_entity).id();
+            game_context.save_current_game_entity(entity);
+            next_state.set(AppState::GameScreen);
+        }
+        Ok(None) => eprintln!("Failed to continue game: no saves found"),
+        Err(error) => eprintln!("Failed to continue game: {error:?}"),
     }
 }
 
