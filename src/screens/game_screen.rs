@@ -1,7 +1,8 @@
 use crate::app_state::AppState;
+use crate::game::add_click;
+use crate::game::save::SaveStore;
 use crate::game::GameContextManager;
 use crate::game::GameEntity;
-use crate::game::add_click;
 use crate::trunk::ui::button_builder::ButtonBuilder;
 use crate::trunk::ui::exit_btn_click;
 use crate::trunk::ui::spawn_menu_button;
@@ -10,6 +11,8 @@ use bevy::app::Update;
 use bevy::color::Color;
 use bevy::input::ButtonInput;
 use bevy::mesh::Meshable;
+use bevy::prelude::default;
+use bevy::prelude::in_state;
 use bevy::prelude::Assets;
 use bevy::prelude::Camera3d;
 use bevy::prelude::Click;
@@ -44,8 +47,6 @@ use bevy::prelude::TextFont;
 use bevy::prelude::Transform;
 use bevy::prelude::Vec3;
 use bevy::prelude::With;
-use bevy::prelude::default;
-use bevy::prelude::in_state;
 use bevy::ui::AlignItems;
 use bevy::ui::BackgroundColor;
 use bevy::ui::BorderColor;
@@ -58,6 +59,7 @@ pub fn register(app: &mut App) {
     app.add_systems(OnEnter(SCREEN), setup);
     app.add_systems(Update, toggle_pause_menu.run_if(in_state(SCREEN)));
     app.add_systems(Update, process_keyboard_input.run_if(in_state(SCREEN)));
+    app.add_systems(Update, process_save_load_input.run_if(in_state(SCREEN)));
     app.add_systems(Update, process_mouse_input.run_if(in_state(SCREEN)));
     app.add_systems(Update, update_game_stats_ui.run_if(in_state(SCREEN)));
 }
@@ -295,6 +297,51 @@ fn process_keyboard_input(
             }
         } else {
             println!("No current game entity");
+        }
+    }
+}
+
+fn process_save_load_input(
+    keyboard: Res<ButtonInput<KeyCode>>,
+    pause_menu_state: Res<PauseMenuState>,
+    save_store: Res<SaveStore>,
+    mut commands: Commands,
+    mut game_context: ResMut<GameContextManager>,
+    game_entities: Query<&GameEntity>,
+) {
+    if pause_menu_state.is_paused {
+        return;
+    }
+
+    if keyboard.just_pressed(KeyCode::F5) {
+        if let Some(game_entity) = game_context
+            .current_game_entity()
+            .and_then(|entity| game_entities.get(entity).ok())
+        {
+            match save_store.save_game(game_entity) {
+                Ok(()) => println!("Saved game {}", game_entity.id),
+                Err(error) => eprintln!("Failed to save game: {error:?}"),
+            }
+        } else {
+            eprintln!("Failed to save game: no current game entity");
+        }
+    }
+
+    if keyboard.just_pressed(KeyCode::F9) {
+        match save_store.load_latest_game() {
+            Ok(Some(loaded_game_entity)) => {
+                let loaded_id = loaded_game_entity.id;
+                let entity = if let Some(current_entity) = game_context.current_game_entity() {
+                    commands.entity(current_entity).insert(loaded_game_entity);
+                    current_entity
+                } else {
+                    commands.spawn(loaded_game_entity).id()
+                };
+                game_context.save_current_game_entity(entity);
+                println!("Loaded game {loaded_id}");
+            }
+            Ok(None) => eprintln!("Failed to load game: no saves found"),
+            Err(error) => eprintln!("Failed to load game: {error:?}"),
         }
     }
 }

@@ -1,12 +1,12 @@
 mod app_state;
+pub mod game;
 mod screens;
 mod trunk;
-pub mod game;
 
+use bevy::DefaultPlugins;
 use bevy::app::Startup;
 use bevy::camera::Camera2d;
 use bevy::camera::ClearColorConfig;
-use bevy::prelude::default;
 use bevy::prelude::App;
 use bevy::prelude::AppExtStates;
 use bevy::prelude::Camera;
@@ -15,12 +15,13 @@ use bevy::prelude::MonitorSelection;
 use bevy::prelude::PluginGroup;
 use bevy::prelude::Window;
 use bevy::prelude::WindowPlugin;
+use bevy::prelude::default;
 use bevy::window::PresentMode;
 use bevy::window::WindowMode;
-use bevy::DefaultPlugins;
 
 use crate::app_state::AppState;
 use crate::game::GameContextManager;
+use crate::game::save::SaveStore;
 use crate::screens::ScreensPlugin;
 
 fn main() {
@@ -36,7 +37,9 @@ fn main() {
         }))
         .init_state::<AppState>()
         .init_resource::<GameContextManager>()
+        .init_resource::<SaveStore>()
         .add_systems(Startup, setup_camera)
+        .add_systems(Startup, setup_save_store)
         .add_plugins(ScreensPlugin)
         .run();
 }
@@ -50,4 +53,10 @@ fn setup_camera(mut commands: Commands) {
             ..default()
         },
     ));
+}
+
+fn setup_save_store(save_store: bevy::prelude::Res<SaveStore>) {
+    if let Err(error) = save_store.initialize() {
+        eprintln!("Failed to initialize save store: {error:?}");
+    }
 }
