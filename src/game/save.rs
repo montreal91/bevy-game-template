@@ -86,9 +86,48 @@ impl SaveStore {
         Ok(Some(state.into_game_entity()?))
     }
 
+    pub fn load_game(&self, id: &str) -> Result<Option<GameEntity>, SaveGameError> {
+        let connection = self.open_connection()?;
+        let mut statement = connection.prepare("SELECT state FROM saves WHERE id = :id LIMIT 1")?;
+        let mut rows = statement.query(named_params! { ":id": id })?;
+
+        let Some(row) = rows.next()? else {
+            return Ok(None);
+        };
+
+        let state_json: String = row.get(0)?;
+        let state = serde_json::from_str::<SavedGameState>(&state_json)?;
+        Ok(Some(state.into_game_entity()?))
+    }
+
+    pub fn list_saves(&self) -> Result<Vec<SaveInfo>, SaveGameError> {
+        let connection = self.open_connection()?;
+        let mut statement = connection.prepare(
+            "SELECT id, created_at, last_updated_at
+            FROM saves
+            ORDER BY last_updated_at DESC",
+        )?;
+        let rows = statement.query_map([], |row| {
+            Ok(SaveInfo {
+                id: row.get(0)?,
+                created_at: row.get(1)?,
+                last_updated_at: row.get(2)?,
+            })
+        })?;
+
+        rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
+    }
+
     fn open_connection(&self) -> rusqlite::Result<Connection> {
         Connection::open(&self.database_path)
     }
+}
+
+#[derive(Debug, Clone)]
+pub struct SaveInfo {
+    pub id: String,
+    pub created_at: i64,
+    pub last_updated_at: i64,
 }
 
 #[derive(Debug)]
@@ -184,6 +223,34 @@ mod tests {
             unix_timestamp_millis(game_entity.created_at).unwrap()
         );
         assert_eq!(loaded_game_entity.clicks, game_entity.clicks);
+
+        fs::remove_file(database_path).unwrap();
+    }
+
+    #[test]
+    fn lists_saves_by_last_updated_descending() {
+        let database_path = test_database_path();
+        let save_store = SaveStore::new(database_path.clone());
+        let first_game_entity = GameEntity {
+            id: Uuid::new_v4(),
+            created_at: SystemTime::UNIX_EPOCH + std::time::Duration::from_millis(1_000),
+            clicks: ClickCount(1),
+        };
+        let second_game_entity = GameEntity {
+            id: Uuid::new_v4(),
+            created_at: SystemTime::UNIX_EPOCH + std::time::Duration::from_millis(2_000),
+            clicks: ClickCount(2),
+        };
+
+        save_store.initialize().unwrap();
+        save_store.save_game(&first_game_entity).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        save_store.save_game(&second_game_entity).unwrap();
+
+        let saves = save_store.list_saves().unwrap();
+        assert_eq!(saves.len(), 2);
+        assert_eq!(saves[0].id, second_game_entity.id.to_string());
+        assert_eq!(saves[1].id, first_game_entity.id.to_string());
 
         fs::remove_file(database_path).unwrap();
     }
