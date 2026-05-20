@@ -4,8 +4,8 @@ use crate::game::save::SaveStore;
 use crate::game::GameContextManager;
 use crate::game::GameEntity;
 use crate::trunk::ui::button_builder::ButtonBuilder;
-use crate::trunk::ui::exit_btn_click;
 use crate::trunk::ui::spawn_menu_button;
+use bevy::app::AppExit;
 use bevy::app::App;
 use bevy::app::Update;
 use bevy::color::Color;
@@ -28,6 +28,7 @@ use bevy::prelude::KeyCode;
 use bevy::prelude::Mesh;
 use bevy::prelude::Mesh3d;
 use bevy::prelude::MeshMaterial3d;
+use bevy::prelude::MessageWriter;
 use bevy::prelude::MouseButton;
 use bevy::prelude::NextState;
 use bevy::prelude::Node;
@@ -230,7 +231,7 @@ fn spawn_pause_menu(commands: &mut Commands) {
                         menu,
                         &desktop_btn_builder,
                         BackToDesktopButton,
-                        exit_btn_click,
+                        back_to_desktop_click,
                     );
                 });
         });
@@ -271,12 +272,46 @@ fn continue_click(
 
 fn back_to_main_menu_click(
     mut trigger: On<Pointer<Click>>,
+    save_store: Res<SaveStore>,
+    game_context: Res<GameContextManager>,
+    game_entities: Query<&GameEntity>,
     mut pause_menu_state: ResMut<PauseMenuState>,
     mut next_state: ResMut<NextState<AppState>>,
 ) {
     trigger.propagate(false);
+    save_current_game(&save_store, &game_context, &game_entities);
     pause_menu_state.is_paused = false;
     next_state.set(AppState::MainMenuScreen);
+}
+
+fn back_to_desktop_click(
+    mut trigger: On<Pointer<Click>>,
+    save_store: Res<SaveStore>,
+    game_context: Res<GameContextManager>,
+    game_entities: Query<&GameEntity>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    trigger.propagate(false);
+    save_current_game(&save_store, &game_context, &game_entities);
+    exit.write(AppExit::Success);
+}
+
+fn save_current_game(
+    save_store: &SaveStore,
+    game_context: &GameContextManager,
+    game_entities: &Query<&GameEntity>,
+) {
+    if let Some(game_entity) = game_context
+        .current_game_entity()
+        .and_then(|entity| game_entities.get(entity).ok())
+    {
+        match save_store.save_game(game_entity) {
+            Ok(()) => println!("Saved game {}", game_entity.id),
+            Err(error) => eprintln!("Failed to save game: {error:?}"),
+        }
+    } else {
+        eprintln!("Failed to save game: no current game entity");
+    }
 }
 
 fn process_keyboard_input(

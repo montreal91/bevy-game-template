@@ -249,10 +249,10 @@ fn spawn_save_button(
     let mut save_btn_builder = ButtonBuilder::new();
     save_btn_builder
         .text(&format!(
-            "{}\nCreated: {}\nUpdated: {}",
+            "{}\nUpdated: {}\nCreated: {}",
             short_save_id(&save.id),
-            format_timestamp(save.created_at),
             format_timestamp(save.last_updated_at)
+            format_timestamp(save.created_at),
         ))
         .font_size(16.0)
         .width(Val::Px(500.0))
